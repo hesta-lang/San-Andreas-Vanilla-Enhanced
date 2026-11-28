@@ -43,7 +43,7 @@ jobs:
 
           assert "ON_ALL_MODS_LOAD()" in main
           assert "aml->HasMod(kSkyGfxMobileGuid)" in main
-          assert "net.tofw.rusjj.gtasa.skygfx" in main
+          assert "net.rusjj.skygfxmobile" in main
           assert "NEEDGAME(com.rockstargames.gtasa)" in main
           assert "SAVE_ApplyTimeCycleLighting()" in main
           assert "kAmbientMultiplier = 1.10f" in lighting
@@ -69,7 +69,7 @@ jobs:
           assert "std::min(nativeDistance, configuredDistance)" in main
           assert "VolumetricCloudDistance" in main
           assert "SkyGFX Mobile detected" in main
-          assert "0.1.5-alpha" in readme
+          assert "0.1.6-alpha" in readme
           print("Stage-one source contract: OK")
           PY
 

@@ -4,7 +4,7 @@ include $(CLEAR_VARS)
 
 LOCAL_MODULE := SAVE
 LOCAL_CPP_EXTENSION := .cpp
-LOCAL_SRC_FILES := src/main.cpp src/lighting.cpp src/render_pipeline.cpp external/aml-runtime/template_of_mod/mod/config.cpp
+LOCAL_SRC_FILES := src/main.cpp src/render_pipeline.cpp external/aml-runtime/template_of_mod/mod/config.cpp
 
 LOCAL_C_INCLUDES += $(LOCAL_PATH)/external/aml-psdk
 LOCAL_C_INCLUDES += $(LOCAL_PATH)/external/aml-runtime/template_of_mod

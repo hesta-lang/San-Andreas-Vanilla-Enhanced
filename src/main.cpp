@@ -1,4 +1,5 @@
 #include <android/log.h>
+#include <algorithm>
 #include <cmath>
 
 #include <mod/amlmod.h>
@@ -19,6 +20,7 @@ NEEDGAME(com.rockstargames.gtasa)
 DECL_HOOKv(SAVE_TimeCycleUpdate);
 DECL_HOOK(RwCamera*, SAVE_ShadowCameraCreate, CShadowCamera*, RwInt32);
 DECL_HOOKv(SAVE_CloudsRender);
+DECL_HOOK(float, SAVE_CloudsGetMaxDistance);
 
 namespace
 {
@@ -27,9 +29,11 @@ namespace
     constexpr const char* kSkyGfxMobileGuid = "net.tofw.rusjj.gtasa.skygfx";
 
     constexpr RwInt32 kMaxDynamicShadowResolution = 128;
-    constexpr float kMaxVolumetricCloudDistance = 420.0f;
+    constexpr float kDefaultVolumetricCloudDistance = 420.0f;
+    constexpr float kMinVolumetricCloudDistance = 220.0f;
 
     ConfigEntry* g_pNativeVolumetricClouds = nullptr;
+    ConfigEntry* g_pVolumetricCloudDistance = nullptr;
     bool g_bSkyGfxMobileLoaded = false;
     bool g_bLoggedShadowResolutionCap = false;
     bool g_bLoggedCloudUnavailable = false;
@@ -64,6 +68,34 @@ RwCamera* HookOf_SAVE_ShadowCameraCreate(CShadowCamera* shadowCamera, RwInt32 re
     return SAVE_ShadowCameraCreate(shadowCamera, cappedResolution);
 }
 
+float HookOf_SAVE_CloudsGetMaxDistance()
+{
+    if (!SAVE_CloudsGetMaxDistance)
+        return kDefaultVolumetricCloudDistance;
+
+    const float nativeDistance = SAVE_CloudsGetMaxDistance();
+    float configuredDistance = kDefaultVolumetricCloudDistance;
+
+    if (g_pVolumetricCloudDistance)
+    {
+        g_pVolumetricCloudDistance->Clamp(
+            kMinVolumetricCloudDistance,
+            kDefaultVolumetricCloudDistance
+        );
+        configuredDistance = g_pVolumetricCloudDistance->GetFloat();
+    }
+
+    if (!std::isfinite(configuredDistance))
+        configuredDistance = kDefaultVolumetricCloudDistance;
+
+    if (!std::isfinite(nativeDistance) || nativeDistance <= 0.0f)
+        return configuredDistance;
+
+    // The game's VolumetricCloudsRender calls this function internally to
+    // refresh its max distance. Capping this return value survives that reset.
+    return std::min(nativeDistance, configuredDistance);
+}
+
 void HookOf_SAVE_CloudsRender()
 {
     if (SAVE_CloudsRender)
@@ -85,13 +117,9 @@ void HookOf_SAVE_CloudsRender()
         return;
     }
 
-    // Limit the native effect's working radius for mobile GPUs.
-    float& maxDistance = CClouds::m_fVolumetricCloudMaxDistance;
-    if (!std::isfinite(maxDistance) ||
-        maxDistance <= 0.0f ||
-        maxDistance > kMaxVolumetricCloudDistance)
-        maxDistance = kMaxVolumetricCloudDistance;
-
+    // The maximum distance is capped by SAVE_CloudsGetMaxDistance, called
+    // internally by VolumetricCloudsRender. Do not write the field here:
+    // the native renderer recalculates it on every pass.
     CClouds::VolumetricCloudsRender();
 }
 
@@ -106,7 +134,13 @@ ON_ALL_MODS_LOAD()
     }
 
     if (cfg)
+    {
         g_pNativeVolumetricClouds = cfg->Bind("NativeVolumetricClouds", true);
+        g_pVolumetricCloudDistance = cfg->Bind(
+            "VolumetricCloudDistance",
+            kDefaultVolumetricCloudDistance
+        );
+    }
 
     // Run after all AML mods have loaded so this check is load-order independent.
     g_bSkyGfxMobileLoaded = aml->HasMod(kSkyGfxMobileGuid);
@@ -154,8 +188,20 @@ ON_ALL_MODS_LOAD()
         return;
     }
 
+    if (!CClouds::VolumetricCloudsGetMaxDistance)
+    {
+        SAVE_LOGE("CClouds::VolumetricCloudsGetMaxDistance unavailable; cloud distance cap disabled");
+        return;
+    }
+
+    if (!HOOK(SAVE_CloudsGetMaxDistance, CClouds::VolumetricCloudsGetMaxDistance))
+    {
+        SAVE_LOGE("Failed to hook cloud max-distance function; native volumetric clouds disabled");
+        return;
+    }
+
     if (HOOK(SAVE_CloudsRender, CClouds::Render))
-        SAVE_LOGI("Native volumetric cloud pass enabled (420m maximum radius; config: NativeVolumetricClouds)");
+        SAVE_LOGI("Native volumetric cloud pass enabled (distance cap 220-420m; config: NativeVolumetricClouds, VolumetricCloudDistance)");
     else
         SAVE_LOGE("Failed to hook CClouds::Render; native volumetric clouds disabled");
 }

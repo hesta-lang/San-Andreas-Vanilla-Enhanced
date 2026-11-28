@@ -31,6 +31,30 @@ jobs:
           repository: AndroidModLoader/AndroidModLoader
           path: external/aml-runtime
 
+      - name: Validate stage-one source contract
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          main = Path("src/main.cpp").read_text(encoding="utf-8")
+          lighting = Path("src/lighting.cpp").read_text(encoding="utf-8")
+          readme = Path("README.md").read_text(encoding="utf-8")
+
+          assert "ON_ALL_MODS_LOAD()" in main
+          assert "aml->HasMod(kSkyGfxMobileGuid)" in main
+          assert "net.tofw.rusjj.gtasa.skygfx" in main
+          assert "NEEDGAME(com.rockstargames.gtasa)" in main
+          assert "SAVE_ApplyTimeCycleLighting()" in main
+          assert "m_fAmbientRed" in lighting
+          assert "m_fAmbientRed_Obj" in lighting
+          assert "m_fDirectionalRed" not in lighting
+          assert "m_fDirectionalGreen" not in lighting
+          assert "m_fDirectionalBlue" not in lighting
+          assert "Enhanced solar/direct-light intensity:** not implemented" in readme
+          print("Stage-one source contract: OK")
+          PY
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 

@@ -2,7 +2,7 @@ name: SAVE Android Build
 
 on:
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "feature/**"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -31,7 +31,7 @@ jobs:
           repository: AndroidModLoader/AndroidModLoader
           path: external/aml-runtime
 
-      - name: Validate stage-one source contract
+      - name: Validate modern graphics source contract
         shell: bash
         run: |
           python3 - <<'PY'
@@ -39,38 +39,29 @@ jobs:
 
           main = Path("src/main.cpp").read_text(encoding="utf-8")
           lighting = Path("src/lighting.cpp").read_text(encoding="utf-8")
+          pipeline = Path("src/render_pipeline.cpp").read_text(encoding="utf-8")
+          android_mk = Path("Android.mk").read_text(encoding="utf-8")
           readme = Path("README.md").read_text(encoding="utf-8")
 
           assert "ON_ALL_MODS_LOAD()" in main
-          assert "aml->HasMod(kSkyGfxMobileGuid)" in main
           assert "net.rusjj.skygfxmobile" in main
           assert "NEEDGAME(com.rockstargames.gtasa)" in main
-          assert "SAVE_ApplyTimeCycleLighting()" in main
+          assert "Events::drawingEvent.before += SAVE_DrawWorldBeforeHud" in main
+          assert "Events::shutdownRwEvent.before += SAVE_ShutdownRenderPipeline" in main
+          assert "ModernPipeline" in main
+          assert "PreserveSkyGFXOutput" in main
           assert "kAmbientMultiplier = 1.10f" in lighting
           assert "kSolarMultiplier = 1.08f" in lighting
           assert "m_fIllumination" in lighting
-          assert "m_fAmbientRed" in lighting
-          assert "m_fAmbientRed_Obj" in lighting
-          assert "m_fDirectionalRed" not in lighting
-          assert "m_fDirectionalGreen" not in lighting
-          assert "m_fDirectionalBlue" not in lighting
           assert "CShadowCamera::FuncProxy_Create" in main
-          assert "kMaxDynamicShadowResolution = 128" in main
-          assert "kMinDynamicShadowResolution = 64" in main
-          assert "DynamicShadowResolution" in main
-          assert "g_pDynamicShadowResolution->GetInt() < 96" in main
           assert "CClouds::VolumetricCloudsRender" in main
-          assert "CClouds::Render" in main
-          assert "NativeVolumetricClouds" in main
-          assert "kDefaultVolumetricCloudDistance = 420.0f" in main
-          assert "kMinVolumetricCloudDistance = 220.0f" in main
-          assert "CClouds::VolumetricCloudsGetMaxDistance" in main
-          assert "SAVE_CloudsGetMaxDistance" in main
-          assert "std::min(nativeDistance, configuredDistance)" in main
-          assert "VolumetricCloudDistance" in main
-          assert "SkyGFX Mobile detected" in main
-          assert "0.1.6-alpha" in readme
-          print("Stage-one source contract: OK")
+          assert "glCopyTexSubImage2D" in pipeline
+          assert "glDrawArrays(GL_TRIANGLE_STRIP" in pipeline
+          assert "uBloomStrength" in pipeline
+          assert "GLES2" in pipeline
+          assert "-lEGL -lGLESv2" in android_mk
+          assert "0.2.0-alpha" in readme
+          print("Modern graphics source contract: OK")
           PY
 
       - name: Set up Java 17

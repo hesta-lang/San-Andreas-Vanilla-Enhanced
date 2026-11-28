@@ -152,6 +152,7 @@ namespace
     bool g_loggedReady = false;
     bool g_loggedSkipped = false;
     bool g_loggedInvalidViewport = false;
+    bool g_loggedCopyFailure = false;
 
     float FiniteClamp(float value, float fallback, float minimum, float maximum)
     {
@@ -202,6 +203,7 @@ namespace
             g_attemptedForContext = false;
             g_loggedReady = false;
             g_loggedInvalidViewport = false;
+            g_loggedCopyFailure = false;
         }
 
         if (g_program && g_sceneTexture && g_quadBuffer)
@@ -410,6 +412,20 @@ namespace
         glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0,
                             state.viewport[0], state.viewport[1],
                             width, height);
+
+        // If the active RenderWare target cannot be copied (for example, an
+        // unsupported multisampled target), leave the original scene untouched.
+        const GLenum copyError = glGetError();
+        if (copyError != GL_NO_ERROR)
+        {
+            if (!g_loggedCopyFailure)
+            {
+                SAVE_GL_LOGE("Scene capture failed (GLES error 0x%04x); bypassing this frame",
+                             static_cast<unsigned int>(copyError));
+                g_loggedCopyFailure = true;
+            }
+            return;
+        }
 
         glViewport(state.viewport[0], state.viewport[1], width, height);
         glDisable(GL_BLEND);

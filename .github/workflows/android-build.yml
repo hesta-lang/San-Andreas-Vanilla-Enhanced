@@ -56,8 +56,12 @@ jobs:
           assert "m_fDirectionalBlue" not in lighting
           assert "CShadowCamera::FuncProxy_Create" in main
           assert "kMaxDynamicShadowResolution = 128" in main
-          assert "maximum 128x128" in main
-          assert "0.1.2-alpha" in readme
+          assert "CClouds::VolumetricCloudsRender" in main
+          assert "CClouds::Render" in main
+          assert "NativeVolumetricClouds" in main
+          assert "kMaxVolumetricCloudDistance = 420.0f" in main
+          assert "SkyGfx Mobile detected" in main
+          assert "0.1.3-alpha" in readme
           print("Stage-one source contract: OK")
           PY
 

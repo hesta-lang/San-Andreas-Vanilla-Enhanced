@@ -14,7 +14,7 @@
 #define SAVE_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SAVE", __VA_ARGS__)
 #define SAVE_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SAVE", __VA_ARGS__)
 
-MYMODCFG(net.hesta.san_andreas_vanilla_enhanced, San Andreas Vanilla Enhanced, 0.1.4-alpha, hesta-lang)
+MYMODCFG(net.hesta.san_andreas_vanilla_enhanced, San Andreas Vanilla Enhanced, 0.1.5-alpha, hesta-lang)
 NEEDGAME(com.rockstargames.gtasa)
 
 DECL_HOOKv(SAVE_TimeCycleUpdate);
@@ -29,9 +29,11 @@ namespace
     constexpr const char* kSkyGfxMobileGuid = "net.tofw.rusjj.gtasa.skygfx";
 
     constexpr RwInt32 kMaxDynamicShadowResolution = 128;
+    constexpr RwInt32 kMinDynamicShadowResolution = 64;
     constexpr float kDefaultVolumetricCloudDistance = 420.0f;
     constexpr float kMinVolumetricCloudDistance = 220.0f;
 
+    ConfigEntry* g_pDynamicShadowResolution = nullptr;
     ConfigEntry* g_pNativeVolumetricClouds = nullptr;
     ConfigEntry* g_pVolumetricCloudDistance = nullptr;
     bool g_bSkyGfxMobileLoaded = false;
@@ -53,15 +55,28 @@ RwCamera* HookOf_SAVE_ShadowCameraCreate(CShadowCamera* shadowCamera, RwInt32 re
     if (!SAVE_ShadowCameraCreate)
         return nullptr;
 
+    RwInt32 configuredMax = kMaxDynamicShadowResolution;
+    if (g_pDynamicShadowResolution)
+    {
+        g_pDynamicShadowResolution->Clamp(
+            kMinDynamicShadowResolution,
+            kMaxDynamicShadowResolution
+        );
+
+        // Keep shadow rasters power-of-two for RenderWare compatibility.
+        configuredMax =
+            (g_pDynamicShadowResolution->GetInt() < 96)
+                ? kMinDynamicShadowResolution
+                : kMaxDynamicShadowResolution;
+    }
+
     const RwInt32 cappedResolution =
-        (resolution > kMaxDynamicShadowResolution)
-            ? kMaxDynamicShadowResolution
-            : resolution;
+        (resolution > configuredMax) ? configuredMax : resolution;
 
     if (cappedResolution != resolution && !g_bLoggedShadowResolutionCap)
     {
         g_bLoggedShadowResolutionCap = true;
-        SAVE_LOGI("Dynamic shadow camera resolution capped: %d -> %d",
+        SAVE_LOGI("Dynamic shadow camera resolution capped: %d -> %d (quality setting)",
                   resolution, cappedResolution);
     }
 
@@ -125,7 +140,7 @@ void HookOf_SAVE_CloudsRender()
 
 ON_ALL_MODS_LOAD()
 {
-    SAVE_LOGI("SAVE 0.1.4-alpha: initializing GTA SA Android 2.00 / ARMv7");
+    SAVE_LOGI("SAVE 0.1.5-alpha: initializing GTA SA Android 2.00 / ARMv7");
 
     if (!aml)
     {
@@ -135,6 +150,7 @@ ON_ALL_MODS_LOAD()
 
     if (cfg)
     {
+        g_pDynamicShadowResolution = cfg->Bind("DynamicShadowResolution", kMaxDynamicShadowResolution);
         g_pNativeVolumetricClouds = cfg->Bind("NativeVolumetricClouds", true);
         g_pVolumetricCloudDistance = cfg->Bind(
             "VolumetricCloudDistance",
@@ -171,7 +187,7 @@ ON_ALL_MODS_LOAD()
     }
     else if (HOOK(SAVE_ShadowCameraCreate, CShadowCamera::FuncProxy_Create))
     {
-        SAVE_LOGI("Native dynamic shadow resolution cap enabled (maximum 128x128)");
+        SAVE_LOGI("Native dynamic shadow quality control enabled (64x64 or 128x128)");
     }
     else
     {

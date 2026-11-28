@@ -14,7 +14,7 @@
 #define SAVE_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SAVE", __VA_ARGS__)
 #define SAVE_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SAVE", __VA_ARGS__)
 
-MYMODCFG(net.hesta.san_andreas_vanilla_enhanced, San Andreas Vanilla Enhanced, 0.1.3-alpha, hesta-lang)
+MYMODCFG(net.hesta.san_andreas_vanilla_enhanced, San Andreas Vanilla Enhanced, 0.1.4-alpha, hesta-lang)
 NEEDGAME(com.rockstargames.gtasa)
 
 DECL_HOOKv(SAVE_TimeCycleUpdate);
@@ -125,7 +125,7 @@ void HookOf_SAVE_CloudsRender()
 
 ON_ALL_MODS_LOAD()
 {
-    SAVE_LOGI("SAVE 0.1.3-alpha: initializing GTA SA Android 2.00 / ARMv7");
+    SAVE_LOGI("SAVE 0.1.4-alpha: initializing GTA SA Android 2.00 / ARMv7");
 
     if (!aml)
     {

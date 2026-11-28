@@ -14,7 +14,7 @@
 #define SAVE_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SAVE", __VA_ARGS__)
 #define SAVE_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SAVE", __VA_ARGS__)
 
-MYMODCFG(net.hesta.san_andreas_vanilla_enhanced, San Andreas Vanilla Enhanced, 0.1.5-alpha, hesta-lang)
+MYMODCFG(net.hesta.san_andreas_vanilla_enhanced, San Andreas Vanilla Enhanced, 0.1.6-alpha, hesta-lang)
 NEEDGAME(com.rockstargames.gtasa)
 
 DECL_HOOKv(SAVE_TimeCycleUpdate);
@@ -25,8 +25,8 @@ DECL_HOOK(float, SAVE_CloudsGetMaxDistance);
 namespace
 {
     // SkyGFX Mobile owns its PS2-style TimeCycle, shading, colour and cloud pipeline.
-    // SAVE must not stack a second correction or volumetric cloud pass on top of it.
-    constexpr const char* kSkyGfxMobileGuid = "net.tofw.rusjj.gtasa.skygfx";
+    // Match the GUID reported by AML's installed-mod list.
+    constexpr const char* kSkyGfxMobileGuid = "net.rusjj.skygfxmobile";
 
     constexpr RwInt32 kMaxDynamicShadowResolution = 128;
     constexpr RwInt32 kMinDynamicShadowResolution = 64;
@@ -140,7 +140,7 @@ void HookOf_SAVE_CloudsRender()
 
 ON_ALL_MODS_LOAD()
 {
-    SAVE_LOGI("SAVE 0.1.5-alpha: initializing GTA SA Android 2.00 / ARMv7");
+    SAVE_LOGI("SAVE 0.1.6-alpha: initializing GTA SA Android 2.00 / ARMv7");
 
     if (!aml)
     {
@@ -163,7 +163,17 @@ ON_ALL_MODS_LOAD()
 
     if (g_bSkyGfxMobileLoaded)
     {
-        SAVE_LOGI("SkyGFX Mobile detected; SAVE TimeCycle and native cloud overrides disabled");
+        SAVE_LOGI("SkyGFX Mobile detected (GUID: %s); SAVE TimeCycle and extra cloud overrides disabled",
+                  kSkyGfxMobileGuid);
+    }
+    else
+    {
+        SAVE_LOGI("SkyGFX Mobile not detected (GUID checked: %s)", kSkyGfxMobileGuid);
+    }
+
+    if (g_bSkyGfxMobileLoaded)
+    {
+        // SkyGFX owns the PS2 colour, lighting and cloud pipeline.
     }
     else if (!CTimeCycle::Update)
     {

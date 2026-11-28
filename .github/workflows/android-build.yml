@@ -46,12 +46,18 @@ jobs:
           assert "net.tofw.rusjj.gtasa.skygfx" in main
           assert "NEEDGAME(com.rockstargames.gtasa)" in main
           assert "SAVE_ApplyTimeCycleLighting()" in main
+          assert "kAmbientMultiplier = 1.10f" in lighting
+          assert "kSolarMultiplier = 1.08f" in lighting
+          assert "m_fIllumination" in lighting
           assert "m_fAmbientRed" in lighting
           assert "m_fAmbientRed_Obj" in lighting
           assert "m_fDirectionalRed" not in lighting
           assert "m_fDirectionalGreen" not in lighting
           assert "m_fDirectionalBlue" not in lighting
-          assert "Enhanced solar/direct-light intensity:** not implemented" in readme
+          assert "CShadowCamera::FuncProxy_Create" in main
+          assert "kMaxDynamicShadowResolution = 128" in main
+          assert "maximum 128x128" in main
+          assert "0.1.2-alpha" in readme
           print("Stage-one source contract: OK")
           PY
 

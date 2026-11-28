@@ -55,6 +55,12 @@ jobs:
           print("Stage-one source contract: OK")
           PY
 
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 

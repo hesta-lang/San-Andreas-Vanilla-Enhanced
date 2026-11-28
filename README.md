@@ -2,28 +2,30 @@
 
 Independent graphics enhancement for **Grand Theft Auto: San Andreas Android 2.00 (32-bit ARMv7)** through Android Mod Loader (AML).
 
-SAVE keeps the original RenderWare renderer. It does not require Proper Shaders, SA_DOX, or SAShaderL.
+SAVE preserves the game's original RenderWare renderer. It does not require Proper Shaders, SA_DOX, or SAShaderL.
 
-## Current checkpoint — 0.1.1-alpha
+## Current checkpoint — 0.1.2-alpha
 
 - AML plugin entry point using the AML Plugin SDK.
 - Targets GTA SA Android 2.00 / ARMv7.
-- Uses the game's native TimeCycle data rather than replacing RenderWare.
-- Applies a restrained 10% multiplier to the native world and object ambient channels when SkyGFX Mobile is not installed.
-- Detects SkyGFX Mobile after all AML mods have loaded.
-- When SkyGFX Mobile is detected, SAVE does not install its TimeCycle lighting hook. This prevents SAVE's ambient adjustment from stacking with SkyGFX's PS2-style lighting, shading, and colour pipeline.
+- Ambient lighting: +10% to the native world and object ambient channels.
+- Solar / directional lighting: +8% through the Android TimeCycle `m_fIllumination` scalar, leaving the original sun direction and weather/time-cycle calculations intact.
+- Dynamic shadows: reuses GTA's native `CRealTimeShadow` / `CShadowCamera` path and caps shadow-camera creation requests at 128×128. Requests at or below 128 remain unchanged.
+- SkyGFX Mobile detection after all AML mods have loaded.
+- When SkyGFX Mobile is detected, SAVE skips its own TimeCycle lighting hook so its PS2-style lighting, shading and colour pipeline are not double-adjusted. The native shadow-resolution cap remains active.
 - Identifies itself only for the GTA SA package `com.rockstargames.gtasa`.
+
+### Shadow implementation scope
+
+This is a low-resolution cap on the game's existing real-time shadow cameras, **not** a new shadow-map renderer. It does not inject additional shadow casters or replace RenderWare. Shadows requested above 128 pixels per side are reduced to 128; smaller requests are preserved. The visual result and performance impact still require on-device testing.
 
 ### Not implemented in this checkpoint
 
-- **Enhanced solar/direct-light intensity:** not implemented by SAVE. The earlier alpha multiplied `m_fDirectionalRed/Green/Blue`, but the pinned mobile SDK identifies those slots as ambient values before brightness. That was not a valid solar-light implementation and has been removed.
-- SAVE-owned dynamic shadow mapping.
 - SAVE-owned volumetric / procedural cloud rendering.
-- A custom replacement GLSL renderer or full-screen post-processing pipeline.
+- Custom GLSL renderer or full-screen post-processing pipeline.
+- A new cascaded shadow-map system.
 
-GTA's existing sun direction, sun lighting, day/night cycle, weather, and RenderWare renderer remain under the game's control. SkyGFX Mobile can provide its own PS2 rendering effects when installed separately.
-
-## SkyGFX Mobile compatibility
+## SkyGFX Mobile compatibility and PS2 style
 
 SAVE checks for the AML mod GUID:
 
@@ -31,7 +33,13 @@ SAVE checks for the AML mod GUID:
 net.tofw.rusjj.gtasa.skygfx
 ```
 
-When that plugin is loaded, SAVE abstains from changing TimeCycle ambient values. SkyGFX Mobile remains responsible for its PS2-style rendering path. SAVE does not bundle, modify, or redistribute SkyGFX Mobile.
+When SkyGFX Mobile is loaded, SAVE abstains from changing TimeCycle lighting values. SkyGFX Mobile remains responsible for its PS2 rendering path. SAVE does not bundle, modify, or redistribute SkyGFX Mobile.
+
+For the PS2 look in the mobile port, use these SkyGFX settings:
+
+- `PS2_Shading=true`
+- `PS2_Sun=true`
+- `Colorfilter=ps2`
 
 Install a GTA SA Android-compatible SkyGFX Mobile build separately through AML. The PC SkyGFX plugin is not a substitute for the mobile port.
 
@@ -47,15 +55,16 @@ GitHub Actions builds `build/libs/armeabi-v7a/libSAVE.so` and uploads the `SAVE-
 
 ## Validation gates
 
-A green workflow confirms that the source compiles and the expected ARMv7 shared library is produced. It does **not** prove in-game visual correctness.
+A green workflow confirms that the ARMv7 shared library compiles and the expected artifact is produced. It does **not** prove that the shadows look correct or that FPS improves on the target phone.
 
-Before starting the next graphics feature, test:
+On-device checks required before this alpha can be considered validated:
 
 1. AML loads SAVE without plugin errors on GTA SA 2.00.
-2. With SkyGFX Mobile installed, SAVE logs that its TimeCycle hook is skipped and SkyGFX's PS2 appearance remains intact.
-3. Without SkyGFX Mobile, SAVE loads and the ambient adjustment does not break day/night or weather transitions.
-4. Compare FPS and stability on the target Mali-G51 device.
-5. Check for incompatibilities with other mods that also hook TimeCycle.
+2. With SkyGFX Mobile installed, SAVE logs that its TimeCycle hook is skipped and the PS2 colour/shading style remains intact.
+3. Without SkyGFX Mobile, ambient and solar changes follow day/night and weather transitions without overexposure.
+4. Check the log for `Dynamic shadow camera resolution capped: ... -> 128`.
+5. Compare dynamic shadow detail, FPS and stability on the Mali-G51 device.
+6. Check compatibility with other mods that hook `CShadowCamera::Create` or `CTimeCycle::Update`.
 
 Do not treat this alpha as a validated release until both build and runtime checks pass.
 

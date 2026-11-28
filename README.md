@@ -4,15 +4,18 @@ Independent graphics enhancement for **Grand Theft Auto: San Andreas Android 2.0
 
 SAVE preserves the game's original RenderWare renderer. It does not require Proper Shaders, SA_DOX, or SAShaderL.
 
-## Current checkpoint — 0.1.3-alpha
+## Current checkpoint — 0.1.4-alpha
 
 - AML plugin entry point using the AML Plugin SDK.
 - Targets GTA SA Android 2.00 / ARMv7.
 - Ambient lighting: +10% to native world and object ambient channels.
 - Solar / directional lighting: +8% through the Android TimeCycle `m_fIllumination` scalar, leaving the original sun direction and weather/time-cycle calculations intact.
 - Dynamic shadows: reuses GTA's native `CRealTimeShadow` / `CShadowCamera` path and caps shadow-camera creation requests at 128×128. Requests at or below 128 remain unchanged.
-- Volumetric clouds: calls GTA's existing `CClouds::VolumetricCloudsRender` after the regular cloud pass, with a 420m maximum working radius.
-- Config option `NativeVolumetricClouds=true` enables the additional native cloud pass. Set it to `false` to disable the extra pass if it costs too much FPS.
+- Volumetric clouds: calls GTA's existing `CClouds::VolumetricCloudsRender` after the regular cloud pass, with a default 420m maximum working radius.
+- Config options:
+  - `NativeVolumetricClouds=true` enables the additional native cloud pass. Set it to `false` to disable it if it costs too much FPS.
+  - `VolumetricCloudDistance=420.0` sets the distance limit in game world units. SAVE clamps this value to 220–420 and never exceeds the game's own far-clip distance.
+The distance limit is enforced by hooking the native `CClouds::VolumetricCloudsGetMaxDistance` function. This matters because the volumetric renderer recalculates its maximum distance internally on each pass; merely writing `m_fVolumetricCloudMaxDistance` before the render call would be overwritten.
 - SkyGFX Mobile detection after all AML mods have loaded.
 - When SkyGFX Mobile is detected, SAVE skips its own TimeCycle lighting hook and its additional volumetric-cloud pass. SkyGFX remains responsible for its PS2 look and volumetric cloud effect. The independent shadow-resolution cap remains active.
 - Identifies itself only for the GTA SA package `com.rockstargames.gtasa`.
@@ -63,7 +66,7 @@ On-device checks required before this alpha can be considered validated:
 2. With SkyGFX Mobile installed, SAVE logs that its TimeCycle and extra volumetric-cloud hooks are skipped; the PS2 colour/shading and SkyGFX cloud style remain intact.
 3. Without SkyGFX Mobile, ambient and solar changes follow day/night and weather transitions without overexposure.
 4. Check the log for `Dynamic shadow camera resolution capped: ... -> 128`.
-5. Check that clouds appear outdoors and do not render indoors or during loading screens.
+5. Check that clouds appear outdoors and do not render indoors or during loading screens. Verify that changing `VolumetricCloudDistance` changes the visible distance and never exceeds the value.
 6. Compare FPS, cloud draw cost and stability on the Mali-G51 device.
 7. Try `NativeVolumetricClouds=false` if the cloud pass causes a performance or visual problem.
 8. Check compatibility with other mods that hook `CShadowCamera::Create`, `CClouds::Render`, or `CTimeCycle::Update`.

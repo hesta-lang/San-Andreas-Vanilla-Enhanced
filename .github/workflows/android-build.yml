@@ -1,0 +1,58 @@
+name: SAVE Android Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-android:
+    name: Build GTA SA 2.00 (ARMv7)
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout SAVE
+        uses: actions/checkout@v4
+
+      - name: Checkout AML Plugin SDK
+        uses: actions/checkout@v4
+        with:
+          repository: AndroidModLoader/aml-psdk
+          ref: 6dd5c931d74050802b6f3b5b60aab6922edcb0f7
+          path: external/aml-psdk
+
+      - name: Checkout AML mod headers
+        uses: actions/checkout@v4
+        with:
+          repository: AndroidModLoader/AndroidModLoader
+          path: external/aml-runtime
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: sdkmanager --install "ndk;27.2.12479018"
+
+      - name: Build SAVE
+        run: |
+          "$ANDROID_HOME/ndk/27.2.12479018/ndk-build" \
+            -j2 \
+            NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=Android.mk \
+            NDK_APPLICATION_MK=Application.mk \
+            NDK_OUT=build/obj \
+            NDK_LIBS_OUT=build/libs
+
+      - name: Verify output
+        run: test -s build/libs/armeabi-v7a/libSAVE.so
+
+      - name: Upload SAVE plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: SAVE-Android-ARMv7-alpha
+          path: build/libs/armeabi-v7a/libSAVE.so
+          if-no-files-found: error

@@ -1,7 +1,11 @@
 #include <android/log.h>
+#include <cmath>
+
 #include <mod/amlmod.h>
+#include <mod/config.h>
 
 #include <aml-psdk/game_sa/other/TimeCycle.h>
+#include <aml-psdk/game_sa/other/Clouds.h>
 #include <aml-psdk/game_sa/engine/Shadows.h>
 
 #include "lighting.h"
@@ -9,24 +13,26 @@
 #define SAVE_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "SAVE", __VA_ARGS__)
 #define SAVE_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "SAVE", __VA_ARGS__)
 
-MYMOD(net.hesta.san_andreas_vanilla_enhanced, San Andreas Vanilla Enhanced, 0.1.2-alpha, hesta-lang)
+MYMODCFG(net.hesta.san_andreas_vanilla_enhanced, San Andreas Vanilla Enhanced, 0.1.3-alpha, hesta-lang)
 NEEDGAME(com.rockstargames.gtasa)
 
 DECL_HOOKv(SAVE_TimeCycleUpdate);
 DECL_HOOK(RwCamera*, SAVE_ShadowCameraCreate, CShadowCamera*, RwInt32);
+DECL_HOOKv(SAVE_CloudsRender);
 
 namespace
 {
-    // SkyGFX Mobile owns its PS2-style TimeCycle, shading and colour pipeline.
-    // SAVE must not stack a second lighting correction on top of it.
+    // SkyGFX Mobile owns its PS2-style TimeCycle, shading, colour and cloud pipeline.
+    // SAVE must not stack a second correction or volumetric cloud pass on top of it.
     constexpr const char* kSkyGfxMobileGuid = "net.tofw.rusjj.gtasa.skygfx";
 
-    // Reuse GTA's native CRealTimeShadow path, but cap only oversized shadow
-    // camera rasters to keep the mobile GPU/memory cost predictable.
     constexpr RwInt32 kMaxDynamicShadowResolution = 128;
+    constexpr float kMaxVolumetricCloudDistance = 420.0f;
 
+    ConfigEntry* g_pNativeVolumetricClouds = nullptr;
     bool g_bSkyGfxMobileLoaded = false;
     bool g_bLoggedShadowResolutionCap = false;
+    bool g_bLoggedCloudUnavailable = false;
 }
 
 void HookOf_SAVE_TimeCycleUpdate()
@@ -58,9 +64,40 @@ RwCamera* HookOf_SAVE_ShadowCameraCreate(CShadowCamera* shadowCamera, RwInt32 re
     return SAVE_ShadowCameraCreate(shadowCamera, cappedResolution);
 }
 
+void HookOf_SAVE_CloudsRender()
+{
+    if (SAVE_CloudsRender)
+        SAVE_CloudsRender();
+
+    // SkyGFX Mobile already provides its own volumetric cloud effect.
+    if (g_bSkyGfxMobileLoaded ||
+        !g_pNativeVolumetricClouds ||
+        !g_pNativeVolumetricClouds->GetBool())
+        return;
+
+    if (!CClouds::VolumetricCloudsRender)
+    {
+        if (!g_bLoggedCloudUnavailable)
+        {
+            g_bLoggedCloudUnavailable = true;
+            SAVE_LOGE("Native volumetric cloud renderer unavailable on this game build");
+        }
+        return;
+    }
+
+    // Limit the native effect's working radius for mobile GPUs.
+    float& maxDistance = CClouds::m_fVolumetricCloudMaxDistance;
+    if (!std::isfinite(maxDistance) ||
+        maxDistance <= 0.0f ||
+        maxDistance > kMaxVolumetricCloudDistance)
+        maxDistance = kMaxVolumetricCloudDistance;
+
+    CClouds::VolumetricCloudsRender();
+}
+
 ON_ALL_MODS_LOAD()
 {
-    SAVE_LOGI("SAVE 0.1.2-alpha: initializing GTA SA Android 2.00 / ARMv7");
+    SAVE_LOGI("SAVE 0.1.3-alpha: initializing GTA SA Android 2.00 / ARMv7");
 
     if (!aml)
     {
@@ -68,12 +105,15 @@ ON_ALL_MODS_LOAD()
         return;
     }
 
+    if (cfg)
+        g_pNativeVolumetricClouds = cfg->Bind("NativeVolumetricClouds", true);
+
     // Run after all AML mods have loaded so this check is load-order independent.
     g_bSkyGfxMobileLoaded = aml->HasMod(kSkyGfxMobileGuid);
 
     if (g_bSkyGfxMobileLoaded)
     {
-        SAVE_LOGI("SkyGFX Mobile detected; SAVE TimeCycle lighting override disabled");
+        SAVE_LOGI("SkyGFX Mobile detected; SAVE TimeCycle and native cloud overrides disabled");
     }
     else if (!CTimeCycle::Update)
     {
@@ -94,11 +134,28 @@ ON_ALL_MODS_LOAD()
     if (!CShadowCamera::FuncProxy_Create)
     {
         SAVE_LOGE("CShadowCamera::Create symbol unavailable; shadow resolution cap disabled");
+    }
+    else if (HOOK(SAVE_ShadowCameraCreate, CShadowCamera::FuncProxy_Create))
+    {
+        SAVE_LOGI("Native dynamic shadow resolution cap enabled (maximum 128x128)");
+    }
+    else
+    {
+        SAVE_LOGE("Failed to hook CShadowCamera::Create");
+    }
+
+    // Add the game's existing high-volume cloud pass only when SkyGFX is absent.
+    if (g_bSkyGfxMobileLoaded)
+        return;
+
+    if (!CClouds::Render || !CClouds::VolumetricCloudsRender)
+    {
+        SAVE_LOGE("CClouds render symbols unavailable; native volumetric clouds disabled");
         return;
     }
 
-    if (HOOK(SAVE_ShadowCameraCreate, CShadowCamera::FuncProxy_Create))
-        SAVE_LOGI("Native dynamic shadow resolution cap enabled (maximum 128x128)");
+    if (HOOK(SAVE_CloudsRender, CClouds::Render))
+        SAVE_LOGI("Native volumetric cloud pass enabled (420m maximum radius; config: NativeVolumetricClouds)");
     else
-        SAVE_LOGE("Failed to hook CShadowCamera::Create");
+        SAVE_LOGE("Failed to hook CClouds::Render; native volumetric clouds disabled");
 }

@@ -59,9 +59,14 @@ jobs:
           assert "CClouds::VolumetricCloudsRender" in main
           assert "CClouds::Render" in main
           assert "NativeVolumetricClouds" in main
-          assert "kMaxVolumetricCloudDistance = 420.0f" in main
+          assert "kDefaultVolumetricCloudDistance = 420.0f" in main
+          assert "kMinVolumetricCloudDistance = 220.0f" in main
+          assert "CClouds::VolumetricCloudsGetMaxDistance" in main
+          assert "SAVE_CloudsGetMaxDistance" in main
+          assert "std::min(nativeDistance, configuredDistance)" in main
+          assert "VolumetricCloudDistance" in main
           assert "SkyGFX Mobile detected" in main
-          assert "0.1.3-alpha" in readme
+          assert "0.1.4-alpha" in readme
           print("Stage-one source contract: OK")
           PY
 

@@ -1,51 +1,49 @@
 # San Andreas Vanilla Enhanced (SAVE)
 
-An independent Android enhancement project for **Grand Theft Auto: San Andreas 2.00 (32-bit ARMv7)** using Android Mod Loader (AML).
+SAVE is an independent AML graphics mod for **GTA San Andreas Android 2.00 (ARMv7)**. Its renderer keeps RenderWare in control and adds a custom GLSL ES 1.00 screen-space pipeline.
 
-SAVE keeps the original RenderWare renderer. It does not depend on Proper Shaders, SA_DOX or SAShaderL.
+## 0.3.0-alpha — Complementary-inspired direction
 
-## Current implementation — 0.1.0-alpha
+This version removes the previous TimeCycle multipliers, native shadow-camera cap, native cloud injection, and the former exposure/contrast-only preset. The visual direction is now a custom atmospheric shader inspired by the broad visual goals of Complementary Shaders: richer atmosphere, controlled highlights, cinematic tone response, and a stronger separation between shadows and highlights.
 
-- AML plugin entry point using the AML Plugin SDK.
-- Hooks the Android 2.00 `CTimeCycle::Update` function through the SDK.
-- Enhances the game's existing ambient lighting channels by 10%.
-- Enhances the game's existing directional/solar colour channels by 8%.
-- Preserves the game's own TimeCycle colours, weather transitions and sun direction.
-- Does not replace RenderWare or add a full-screen post-processing pass.
+Current shader stages:
+- Scene capture from the active RenderWare framebuffer.
+- Highlight extraction with a compact 5-tap or 9-tap sampling pattern.
+- Soft highlight glow.
+- Screen-space atmospheric tint and horizon response.
+- Sunlight-inspired highlight lift.
+- Cool-shadow / warm-highlight split toning.
+- ACES-inspired filmic tone mapping.
+- Final display encoding.
 
-**Important:** this first alpha uses GTA's native TimeCycle/RenderWare lighting inputs. It is not yet the planned custom GLSL material-shader pipeline, and the visual result still requires in-game validation on the target device. Dynamic shadow mapping is not implemented in this build.
+## Configuration
 
-## Target
+| Key | Default | Purpose |
+|---|---:|---|
+| `ShaderEnabled` | `true` | Enable the shader |
+| `ShaderQuality` | `1` | 0 low / 1 balanced / 2 high |
+| `Atmosphere` | `0.65` | Atmospheric color response |
+| `Bloom` | `0.45` | Highlight glow |
+| `Sunlight` | `0.55` | Highlight lift |
+| `ColorGrade` | `0.70` | Cool shadows / warm highlights |
 
-- GTA San Andreas Android 2.00
-- ARMv7 / `armeabi-v7a`
-- Android Mod Loader (AML)
-- Android NDK / C++17
-- Original RenderWare renderer
+For the Mali-G51 start with quality 0 or 1. Quality 2 increases sampling and should only be tested after measuring frame pacing.
+
+## Important technical limits
+
+This alpha is a screen-space visual shader. Its atmospheric gradient is not depth-aware volumetric fog; its sunlight control is not a physically calculated directional light; and its bloom is a compact screen sampling approximation.
+
+It does **not** yet provide geometry-aware dynamic shadows, SSAO, global illumination, PBR materials, normal-mapped surfaces, or true screen-space reflections. Those effects need RenderWare integration that exposes scene depth, normals, material properties, and/or shadow-map render targets. A full Complementary-style feature set cannot be honestly reproduced by a color-only framebuffer shader.
+
+The shader is registered before GTA's 2D drawing event so the HUD is rendered after the effect. It captures the current scene using GLES2 and bypasses the pass if framebuffer capture reports an error. This still requires on-device validation on the target game build and Mali-G51.
 
 ## Build
 
-GitHub Actions checks out the pinned AML Plugin SDK and AML mod headers, then builds:
+- GTA SA Android 2.00
+- AML
+- ARMv7 / `armeabi-v7a`
+- Android NDK 27.2 / C++17
+- OpenGL ES 2.0 / GLSL ES 1.00
+- RenderWare remains the game's scene renderer
 
-`build/libs/armeabi-v7a/libSAVE.so`
-
-The workflow artifact is named `SAVE-Android-ARMv7-alpha`.
-
-## Installation
-
-After a successful Actions build, download the artifact and place `libSAVE.so` in the AML mods directory used by your GTA SA 2.00 installation. Keep a backup of the game files and test with other graphics mods disabled first.
-
-## Validation still required
-
-1. Confirm the plugin loads without errors in AML.
-2. Confirm day/night and weather transitions remain correct.
-3. Compare ambient and direct sunlight in the same location and time with SAVE enabled/disabled.
-4. Check frame rate and stability on the target Mali-G51 device.
-
-Do not treat this alpha as a validated release until those checks pass.
-
-## Credits and licenses
-
-- AML Plugin SDK: AndroidModLoader, see the upstream repository and its license.
-- AML mod headers: AndroidModLoader, see the upstream repository and its license.
-- SAVE source code: project-owned.
+A successful GitHub Actions build confirms compilation only, not runtime compatibility or performance.

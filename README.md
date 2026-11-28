@@ -4,7 +4,7 @@ Independent graphics enhancement for **Grand Theft Auto: San Andreas Android 2.0
 
 SAVE preserves the game's original RenderWare renderer. It does not require Proper Shaders, SA_DOX, or SAShaderL.
 
-## Current checkpoint — 0.1.5-alpha
+## Current checkpoint — 0.1.6-alpha
 
 - AML plugin entry point using the AML Plugin SDK.
 - Targets GTA SA Android 2.00 / ARMv7.
@@ -18,8 +18,9 @@ SAVE preserves the game's original RenderWare renderer. It does not require Prop
   - `VolumetricCloudDistance=420.0`: sets the distance limit in game world units. SAVE clamps this value to 220–420 and never exceeds the game's own far-clip distance.
 
 The cloud distance limit is enforced by hooking the native `CClouds::VolumetricCloudsGetMaxDistance` function. This matters because the volumetric renderer recalculates its maximum distance internally on each pass; merely writing `m_fVolumetricCloudMaxDistance` before the render call would be overwritten.
-- SkyGFX Mobile detection after all AML mods have loaded.
-- When SkyGFX Mobile is detected, SAVE skips its own TimeCycle lighting hook and its additional volumetric-cloud pass. SkyGFX remains responsible for its PS2 look and volumetric cloud effect. The independent shadow-resolution cap remains active.
+
+- SkyGFX Mobile detection after all AML mods have loaded, using the installed mobile plugin GUID `net.rusjj.skygfxmobile`.
+- When SkyGFX Mobile is detected, SAVE skips its own TimeCycle lighting hook and its additional volumetric-cloud pass. SkyGFX remains responsible for its PS2 look and clouds. The independent shadow-resolution cap remains active.
 - Identifies itself only for the GTA SA package `com.rockstargames.gtasa`.
 
 ### Shadow implementation scope
@@ -35,7 +36,7 @@ SAVE reuses the volume-cloud renderer and cloud textures already present in the 
 SAVE checks for the AML mod GUID:
 
 ```
-net.tofw.rusjj.gtasa.skygfx
+net.rusjj.skygfxmobile
 ```
 
 When this plugin is loaded, SAVE leaves the TimeCycle and volumetric cloud rendering to SkyGFX Mobile. SAVE does not bundle, modify, or redistribute SkyGFX Mobile.
@@ -65,7 +66,7 @@ A green workflow confirms that the ARMv7 shared library compiles and the expecte
 On-device checks required before this alpha can be considered validated:
 
 1. AML loads SAVE without plugin errors on GTA SA 2.00.
-2. With SkyGFX Mobile installed, SAVE logs that its TimeCycle and extra volumetric-cloud hooks are skipped; the PS2 colour/shading and SkyGFX cloud style remain intact.
+2. With SkyGFX Mobile installed, SAVE logs that SkyGFX Mobile was detected using GUID `net.rusjj.skygfxmobile`; its TimeCycle and extra volumetric-cloud hooks are skipped.
 3. Without SkyGFX Mobile, ambient and solar changes follow day/night and weather transitions without overexposure.
 4. Check the log for `Dynamic shadow camera resolution capped: ... -> 64` or `... -> 128`, depending on the config.
 5. Check that clouds appear outdoors and do not render indoors or during loading screens. Verify that changing `VolumetricCloudDistance` changes the visible distance and never exceeds the value.

@@ -1,0 +1,6 @@
+/build/
+/.external/
+*.so
+*.o
+*.a
+*.log

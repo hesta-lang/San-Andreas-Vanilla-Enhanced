@@ -4,26 +4,26 @@ Independent graphics enhancement for **Grand Theft Auto: San Andreas Android 2.0
 
 SAVE preserves the game's original RenderWare renderer. It does not require Proper Shaders, SA_DOX, or SAShaderL.
 
-## Current checkpoint — 0.1.2-alpha
+## Current checkpoint — 0.1.3-alpha
 
 - AML plugin entry point using the AML Plugin SDK.
 - Targets GTA SA Android 2.00 / ARMv7.
-- Ambient lighting: +10% to the native world and object ambient channels.
+- Ambient lighting: +10% to native world and object ambient channels.
 - Solar / directional lighting: +8% through the Android TimeCycle `m_fIllumination` scalar, leaving the original sun direction and weather/time-cycle calculations intact.
 - Dynamic shadows: reuses GTA's native `CRealTimeShadow` / `CShadowCamera` path and caps shadow-camera creation requests at 128×128. Requests at or below 128 remain unchanged.
+- Volumetric clouds: calls GTA's existing `CClouds::VolumetricCloudsRender` after the regular cloud pass, with a 420m maximum working radius.
+- Config option `NativeVolumetricClouds=true` enables the additional native cloud pass. Set it to `false` to disable the extra pass if it costs too much FPS.
 - SkyGFX Mobile detection after all AML mods have loaded.
-- When SkyGFX Mobile is detected, SAVE skips its own TimeCycle lighting hook so its PS2-style lighting, shading and colour pipeline are not double-adjusted. The native shadow-resolution cap remains active.
+- When SkyGFX Mobile is detected, SAVE skips its own TimeCycle lighting hook and its additional volumetric-cloud pass. SkyGFX remains responsible for its PS2 look and volumetric cloud effect. The independent shadow-resolution cap remains active.
 - Identifies itself only for the GTA SA package `com.rockstargames.gtasa`.
 
 ### Shadow implementation scope
 
-This is a low-resolution cap on the game's existing real-time shadow cameras, **not** a new shadow-map renderer. It does not inject additional shadow casters or replace RenderWare. Shadows requested above 128 pixels per side are reduced to 128; smaller requests are preserved. The visual result and performance impact still require on-device testing.
+This is a low-resolution cap on the game's existing real-time shadow cameras, **not** a new shadow-map renderer. It does not inject additional shadow casters or replace RenderWare. Requests above 128 pixels per side are reduced to 128; smaller requests are preserved. The visual result and performance impact still require on-device testing.
 
-### Not implemented in this checkpoint
+### Cloud implementation scope
 
-- SAVE-owned volumetric / procedural cloud rendering.
-- Custom GLSL renderer or full-screen post-processing pipeline.
-- A new cascaded shadow-map system.
+SAVE reuses the volume-cloud renderer and cloud textures already present in the Android game. It does not ship new cloud textures or a replacement cloud shader. The 420m radius is a conservative distance cap; the game's native cloud density and weather logic still control the cloud distribution. Disable `NativeVolumetricClouds` in the SAVE config if FPS drops or the clouds render incorrectly.
 
 ## SkyGFX Mobile compatibility and PS2 style
 
@@ -33,7 +33,7 @@ SAVE checks for the AML mod GUID:
 net.tofw.rusjj.gtasa.skygfx
 ```
 
-When SkyGFX Mobile is loaded, SAVE abstains from changing TimeCycle lighting values. SkyGFX Mobile remains responsible for its PS2 rendering path. SAVE does not bundle, modify, or redistribute SkyGFX Mobile.
+When this plugin is loaded, SAVE leaves the TimeCycle and volumetric cloud rendering to SkyGFX Mobile. SAVE does not bundle, modify, or redistribute SkyGFX Mobile.
 
 For the PS2 look in the mobile port, use these SkyGFX settings:
 
@@ -55,16 +55,18 @@ GitHub Actions builds `build/libs/armeabi-v7a/libSAVE.so` and uploads the `SAVE-
 
 ## Validation gates
 
-A green workflow confirms that the ARMv7 shared library compiles and the expected artifact is produced. It does **not** prove that the shadows look correct or that FPS improves on the target phone.
+A green workflow confirms that the ARMv7 shared library compiles and the expected artifact is produced. It does **not** prove that the shadows or clouds look correct or that FPS improves on the target phone.
 
 On-device checks required before this alpha can be considered validated:
 
 1. AML loads SAVE without plugin errors on GTA SA 2.00.
-2. With SkyGFX Mobile installed, SAVE logs that its TimeCycle hook is skipped and the PS2 colour/shading style remains intact.
+2. With SkyGFX Mobile installed, SAVE logs that its TimeCycle and extra volumetric-cloud hooks are skipped; the PS2 colour/shading and SkyGFX cloud style remain intact.
 3. Without SkyGFX Mobile, ambient and solar changes follow day/night and weather transitions without overexposure.
 4. Check the log for `Dynamic shadow camera resolution capped: ... -> 128`.
-5. Compare dynamic shadow detail, FPS and stability on the Mali-G51 device.
-6. Check compatibility with other mods that hook `CShadowCamera::Create` or `CTimeCycle::Update`.
+5. Check that clouds appear outdoors and do not render indoors or during loading screens.
+6. Compare FPS, cloud draw cost and stability on the Mali-G51 device.
+7. Try `NativeVolumetricClouds=false` if the cloud pass causes a performance or visual problem.
+8. Check compatibility with other mods that hook `CShadowCamera::Create`, `CClouds::Render`, or `CTimeCycle::Update`.
 
 Do not treat this alpha as a validated release until both build and runtime checks pass.
 

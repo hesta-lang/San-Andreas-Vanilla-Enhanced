@@ -17,67 +17,52 @@ jobs:
     steps:
       - name: Checkout SAVE
         uses: actions/checkout@v4
-
       - name: Checkout AML Plugin SDK
         uses: actions/checkout@v4
         with:
           repository: AndroidModLoader/aml-psdk
           ref: 6dd5c931d74050802b6f3b5b60aab6922edcb0f7
           path: external/aml-psdk
-
       - name: Checkout AML mod headers
         uses: actions/checkout@v4
         with:
           repository: AndroidModLoader/AndroidModLoader
           path: external/aml-runtime
-
-      - name: Validate modern graphics source contract
+      - name: Validate replacement shader pipeline
         shell: bash
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
-          main = Path("src/main.cpp").read_text(encoding="utf-8")
-          lighting = Path("src/lighting.cpp").read_text(encoding="utf-8")
-          pipeline = Path("src/render_pipeline.cpp").read_text(encoding="utf-8")
-          android_mk = Path("Android.mk").read_text(encoding="utf-8")
-          readme = Path("README.md").read_text(encoding="utf-8")
-
-          assert "ON_ALL_MODS_LOAD()" in main
-          assert "net.rusjj.skygfxmobile" in main
-          assert "NEEDGAME(com.rockstargames.gtasa)" in main
+          main = Path("src/main.cpp").read_text()
+          shader = Path("src/render_pipeline.cpp").read_text()
+          header = Path("src/render_pipeline.h").read_text()
+          readme = Path("README.md").read_text()
+          make = Path("Android.mk").read_text()
+          assert "0.3.0-alpha" in main
           assert "Events::drawingEvent.before += SAVE_DrawWorldBeforeHud" in main
-          assert "Events::shutdownRwEvent.before += SAVE_ShutdownRenderPipeline" in main
-          assert "ModernPipeline" in main
-          assert "PreserveSkyGFXOutput" in main
-          assert "kAmbientMultiplier = 1.10f" in lighting
-          assert "kSolarMultiplier = 1.08f" in lighting
-          assert "m_fIllumination" in lighting
-          assert "CShadowCamera::FuncProxy_Create" in main
-          assert "CClouds::VolumetricCloudsRender" in main
-          assert "glCopyTexSubImage2D" in pipeline
-          assert "glDrawArrays(GL_TRIANGLE_STRIP" in pipeline
-          assert "uBloomStrength" in pipeline
-          assert "GLES2" in pipeline
-          assert "-lEGL -lGLESv2" in android_mk
-          assert "0.2.0-alpha" in readme
-          print("Modern graphics source contract: OK")
+          assert "ShaderEnabled" in main and "ShaderQuality" in main
+          assert "filmic" in shader and "uAtmosphere" in shader
+          assert "uBloom" in shader and "uSunlight" in shader
+          assert "glCopyTexSubImage2D" in shader
+          assert "glDrawArrays(GL_TRIANGLE_STRIP" in shader
+          assert "GLESv2" in make
+          assert "0.3.0-alpha" in readme
+          for removed in ("SAVE_ApplyTimeCycleLighting", "CShadowCamera", "VolumetricCloudsRender", "PreserveSkyGFXOutput"):
+              assert removed not in main
+          assert "TimeCycle multipliers" in readme
+          print("Replacement shader contract: OK")
           PY
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
-
       - name: Install Android NDK
         run: sdkmanager --install "ndk;27.2.12479018"
-
       - name: Build SAVE
         run: |
           "$ANDROID_HOME/ndk/27.2.12479018/ndk-build" \
@@ -87,13 +72,11 @@ jobs:
             NDK_APPLICATION_MK=Application.mk \
             NDK_OUT=build/obj \
             NDK_LIBS_OUT=build/libs
-
       - name: Verify output
         run: test -s build/libs/armeabi-v7a/libSAVE.so
-
       - name: Upload SAVE plugin
         uses: actions/upload-artifact@v4
         with:
-          name: SAVE-Android-ARMv7-alpha
+          name: SAVE-Android-ARMv7-0.3.0-alpha
           path: build/libs/armeabi-v7a/libSAVE.so
           if-no-files-found: error

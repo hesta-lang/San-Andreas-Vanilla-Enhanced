@@ -1,83 +1,88 @@
 # San Andreas Vanilla Enhanced (SAVE)
 
-Independent graphics enhancement for **Grand Theft Auto: San Andreas Android 2.00 (32-bit ARMv7)** through Android Mod Loader (AML).
+SAVE is an independent graphics enhancement for **Grand Theft Auto: San Andreas Android 2.00 (32-bit ARMv7)** using Android Mod Loader (AML).
 
-SAVE preserves the game's original RenderWare renderer. It does not require Proper Shaders, SA_DOX, or SAShaderL.
+The project keeps RenderWare as the game's scene renderer and adds a separate OpenGL ES post-processing pass. It does not depend on Proper Shaders, SA_DOX, SAShaderL, or SkyGFX.
 
-## Current checkpoint — 0.1.6-alpha
+## Modern Realistic — 0.2.0-alpha
 
-- AML plugin entry point using the AML Plugin SDK.
-- Targets GTA SA Android 2.00 / ARMv7.
-- Ambient lighting: +10% to native world and object ambient channels.
-- Solar / directional lighting: +8% through the Android TimeCycle `m_fIllumination` scalar, leaving the original sun direction and weather/time-cycle calculations intact.
-- Dynamic shadows: reuses GTA's native `CRealTimeShadow` / `CShadowCamera` path. The maximum shadow-camera resolution is configurable as 64×64 (lower cost) or 128×128 (more detail); requests below the selected cap remain unchanged.
-- Volumetric clouds: calls GTA's existing `CClouds::VolumetricCloudsRender` after the regular cloud pass, with a default 420m maximum working radius.
-- Config options:
-  - `DynamicShadowResolution=128`: use 128 for more detail, or 64 for lower GPU cost. Intermediate values are snapped to the nearest supported size.
-  - `NativeVolumetricClouds=true`: enables the additional native cloud pass. Set it to `false` to disable it if it costs too much FPS.
-  - `VolumetricCloudDistance=420.0`: sets the distance limit in game world units. SAVE clamps this value to 220–420 and never exceeds the game's own far-clip distance.
+The default profile is intended to move the image away from the stock GTA SA color presentation:
 
-The cloud distance limit is enforced by hooking the native `CClouds::VolumetricCloudsGetMaxDistance` function. This matters because the volumetric renderer recalculates its maximum distance internally on each pass; merely writing `m_fVolumetricCloudMaxDistance` before the render call would be overwritten.
+- Custom GLSL ES 1.00 fragment shader running on the game's GLES2 context.
+- Full-screen scene capture and post-processing immediately before the 2D drawing stage, so GTA draws the HUD after the effect.
+- Linear-space exposure and contrast adjustment.
+- Saturation and restrained warm highlight grading.
+- Four-tap highlight bloom with no extra render target.
+- Adjustable vignette.
+- Native TimeCycle ambient and illumination adjustments when SkyGFX Mobile is not present.
+- Optional native cloud pass and a 64×64 / 128×128 cap for the game's existing shadow cameras.
 
-- SkyGFX Mobile detection after all AML mods have loaded, using the installed mobile plugin GUID `net.rusjj.skygfxmobile`.
-- When SkyGFX Mobile is detected, SAVE skips its own TimeCycle lighting hook and its additional volumetric-cloud pass. SkyGFX remains responsible for its PS2 look and clouds. The independent shadow-resolution cap remains active.
-- Identifies itself only for the GTA SA package `com.rockstargames.gtasa`.
+This is a real shader-based image pass, not a small TimeCycle multiplier. It changes the rendered scene's color response and highlight treatment while leaving HUD drawing to the game.
 
-### Shadow implementation scope
+## Configuration
 
-This is a low-resolution cap on the game's existing real-time shadow cameras, **not** a new shadow-map renderer. It does not inject additional shadow casters or replace RenderWare. Requests above 128 pixels per side are reduced to 128; smaller requests are preserved. The visual result and performance impact still require on-device testing.
+SAVE creates its AML configuration file with these defaults:
 
-### Cloud implementation scope
+| Key | Default | Purpose |
+| --- | ---: | --- |
+| `ModernPipeline` | `true` | Enable the custom GLES2 post-process |
+| `PreserveSkyGFXOutput` | `true` | If SkyGFX Mobile is detected, skip SAVE's color pass |
+| `Exposure` | `1.10` | Overall exposure |
+| `BloomStrength` | `0.18` | Bright-area glow |
+| `Contrast` | `1.08` | Contrast |
+| `Saturation` | `1.10` | Color intensity |
+| `Vignette` | `0.10` | Edge darkening |
+| `Warmth` | `0.035` | Warm highlight tint |
+| `DynamicShadowResolution` | `128` | Cap native shadow-camera size to 128; values below 96 select 64 |
+| `NativeVolumetricClouds` | `true` | Run the game's native volumetric cloud pass when SkyGFX is absent |
+| `VolumetricCloudDistance` | `420.0` | Native cloud distance cap, clamped to 220–420 |
 
-SAVE reuses the volume-cloud renderer and cloud textures already present in the Android game. It does not ship new cloud textures or a replacement cloud shader. The 420m radius is a conservative distance cap; the game's native cloud density and weather logic still control the cloud distribution. Disable `NativeVolumetricClouds` in the SAVE config if FPS drops or the clouds render incorrectly.
+For a lighter profile on the Mali-G51, try `BloomStrength=0.10`, `Vignette=0.06`, and `Exposure=1.05`. To compare with the unprocessed scene, set `ModernPipeline=false`.
 
-## SkyGFX Mobile compatibility and PS2 style
+## SkyGFX Mobile compatibility
 
-SAVE checks for the AML mod GUID:
+SAVE detects the Android plugin GUID `net.rusjj.skygfxmobile` after AML loads all mods.
 
-```
-net.rusjj.skygfxmobile
-```
+- With the default `PreserveSkyGFXOutput=true`, SAVE does not apply its color grading over SkyGFX's PS2 color output.
+- Set `PreserveSkyGFXOutput=false` to deliberately stack SAVE's modern grade on top of SkyGFX.
+- SAVE skips its own TimeCycle and additional cloud hooks while SkyGFX Mobile is present.
+- SAVE does not bundle, modify, or redistribute SkyGFX Mobile.
 
-When this plugin is loaded, SAVE leaves the TimeCycle and volumetric cloud rendering to SkyGFX Mobile. SAVE does not bundle, modify, or redistribute SkyGFX Mobile.
+## Technical limits of this alpha
 
-For the PS2 look in the mobile port, use these SkyGFX settings:
+This release introduces a color-only post-process. It does **not** yet implement screen-space ambient occlusion, depth-aware fog, screen-space reflections, physically based materials, global illumination, or a new dynamic shadow-map renderer. The shadow control only limits the resolution of the game's existing shadow-camera path. The cloud effect reuses the game's native volumetric-cloud renderer and textures.
 
-- `PS2_Shading=true`
-- `PS2_Sun=true`
-- `Colorfilter=ps2`
+A shader can strongly change color and highlight appearance, but it cannot create correct per-pixel lighting, occlusion, or reflections without reliable scene depth, normals, and a compatible render-target path. Those systems require separate stages and on-device validation; they are not claimed in this build.
 
-Install a GTA SA Android-compatible SkyGFX Mobile build separately through AML. The PC SkyGFX plugin is not a substitute for the mobile port.
+The pass runs before GTA's 2D drawing event and restores the GL program, texture, buffer, viewport, vertex attribute, and relevant enable/mask state after drawing. If the GLSL program cannot initialize for the current GL context, the pass is skipped and the original scene remains available.
 
 ## Build target
 
-- GTA San Andreas Android 2.00
+- GTA SA Android 2.00
 - `armeabi-v7a`
 - Android Mod Loader
-- Android NDK / C++17
-- Original RenderWare renderer
+- Android NDK 27.2 / C++17
+- GLES2 shader profile
+- Original RenderWare scene renderer
 
-GitHub Actions builds `build/libs/armeabi-v7a/libSAVE.so` and uploads the `SAVE-Android-ARMv7-alpha` artifact.
+GitHub Actions builds `build/libs/armeabi-v7a/libSAVE.so` and uploads the artifact `SAVE-Android-ARMv7-alpha`.
 
-## Validation gates
+## Validation required
 
-A green workflow confirms that the ARMv7 shared library compiles and the expected artifact is produced. It does **not** prove that the shadows or clouds look correct or that FPS improves on the target phone.
+A green Actions run only proves that the ARMv7 library builds and the artifact is produced. It does not prove that the post-process displays correctly or performs well on the phone.
 
-On-device checks required before this alpha can be considered validated:
+On-device validation is still required for:
+1. Correct scene capture and no black frame on GTA SA 2.00.
+2. HUD, radar, menus, pause screen, and touch controls remain legible and unmodified.
+3. No GL state leakage into RenderWare after the pass.
+4. No shader compile or context recreation errors in the SAVE log.
+5. Day/night and weather remain recognizable with the modern grade.
+6. FPS and frame pacing on Mali-G51, comparing enabled and disabled.
+7. SkyGFX output is preserved with the compatibility option enabled.
 
-1. AML loads SAVE without plugin errors on GTA SA 2.00.
-2. With SkyGFX Mobile installed, SAVE logs that SkyGFX Mobile was detected using GUID `net.rusjj.skygfxmobile`; its TimeCycle and extra volumetric-cloud hooks are skipped.
-3. Without SkyGFX Mobile, ambient and solar changes follow day/night and weather transitions without overexposure.
-4. Check the log for `Dynamic shadow camera resolution capped: ... -> 64` or `... -> 128`, depending on the config.
-5. Check that clouds appear outdoors and do not render indoors or during loading screens. Verify that changing `VolumetricCloudDistance` changes the visible distance and never exceeds the value.
-6. Compare FPS, cloud draw cost and stability on the Mali-G51 device.
-7. Try `NativeVolumetricClouds=false` if the cloud pass causes a performance or visual problem.
-8. Check compatibility with other mods that hook `CShadowCamera::Create`, `CClouds::Render`, or `CTimeCycle::Update`.
-
-Do not treat this alpha as a validated release until both build and runtime checks pass.
+Do not call this alpha validated until it passes both build and runtime testing.
 
 ## Credits and licenses
 
-- AML Plugin SDK and AML: AndroidModLoader.
-- SkyGFX Mobile is a separate third-party mod; see its original project and license before use.
+- AML Plugin SDK and AML mod headers: AndroidModLoader.
 - SAVE source code: project-owned.
